@@ -261,7 +261,7 @@ span.av{display:inline-grid;place-items:center;font-size:11.5px;font-weight:600;
     </div>
     <div class="grid g21 mt">
       <div class="card">
-        <div class="card-h"><div><h3>DFW, where the replies are</h3><div class="cap">Positive replies by area · height = volume in play</div></div></div>
+        <div class="card-h"><div><h3>DFW, where the replies are</h3><div class="cap">Real county map · darker county = more replies · pin height = volume in play</div></div></div>
         <canvas class="three tall" id="t-map"></canvas>
       </div>
       <div class="card soft">
@@ -412,14 +412,34 @@ const ease=t=>1-Math.pow(1-t,3);
 })();
 
 // 4 · DFW city pillars
-(()=>{const o=stage('t-map',{cam:[0,9,13],look:[0,.6,0]}); if(!o)return;
- const base=new THREE.Mesh(new RoundedBoxGeometry(13,.35,8.5,6,.3),mat(0xf3ede8,{roughness:.5,clearcoat:.4})); base.position.y=.175; base.receiveShadow=true; o.s.add(base);
- const city=[['Frisco',.6,-2.6,3.6],['Prosper',-.6,-3.3,2.3],['Celina',.2,-3.9,2.9],['McKinney',2.6,-2.6,3.1],['Allen',2.0,-1.4,1.7],['Plano',1.0,-.6,2.6],['Richardson',1.3,.5,2.2],['Las Colinas',-2.4,.8,1.4],['Dallas',.9,1.9,3.4],['Fort Worth',-5.2,1.7,2.0],['Garland',3.0,1.0,1.3],['Mesquite',3.9,2.4,1.1]];
- const ctx=(t)=>{const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 30px DM Sans, sans-serif';x.fillStyle='#3a353b';x.textAlign='center';x.fillText(t,128,42);const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true}));sp.scale.set(2.2,.55,1);return sp;};
- const ps=[]; city.forEach(([n,x,z,h])=>{const col=h>3?0x8b4d7b:h>2.2?0xb77aa6:0xd8b8cb; const m=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,1,48),mat(col)); m.castShadow=true; m.position.set(x,.35,z); o.s.add(m); ps.push([m,h]);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.32,48,24,0,Math.PI*2,0,Math.PI/2),mat(col)); m.add(cap); cap.position.y=.5; cap.scale.y=1;
-  const lb=ctx(n); lb.position.set(x,.35+h+.55,z); o.s.add(lb); ps.push([lb,h,true]);});
- const t0=performance.now(); o.upd.push(()=>{const p=ease(Math.min(1,(performance.now()-t0)/1800)); ps.forEach(([m,h,lab])=>{if(lab){m.material.opacity=p;return;} const hh=Math.max(.01,h*p); m.scale.y=hh; m.children[0].scale.y=1/hh; m.position.y=.35+hh/2;});});
+(()=>{const o=stage('t-map',{cam:[0,8.4,10.2],look:[0,.4,.3]}); if(!o)return;
+ // real DFW counties (US Census via us-atlas), extruded like the other porcelain objects
+ const CO={'48085':'Collin','48121':'Denton','48113':'Dallas','48439':'Tarrant','48397':'Rockwall','48257':'Kaufman','48139':'Ellis','48251':'Johnson','48367':'Parker','48497':'Wise','48231':'Hunt','48181':'Grayson'};
+ const HEAT={'Collin':3,'Dallas':2.4,'Denton':2,'Tarrant':1.5,'Rockwall':.9};
+ const city=[['Frisco',33.1507,-96.8236,3.6],['Prosper',33.2362,-96.8011,2.3],['Celina',33.3246,-96.7845,2.9],['McKinney',33.1972,-96.6398,3.1],['Allen',33.1032,-96.6706,1.7],['Plano',33.0198,-96.6989,2.6],['Richardson',32.9483,-96.7299,2.2],['Las Colinas',32.8853,-96.94,1.4],['Dallas',32.7767,-96.797,3.4],['Fort Worth',32.7555,-97.3308,2.0],['Garland',32.9126,-96.6389,1.3],['Mesquite',32.7668,-96.5992,1.1]];
+ const lab=(t,sz=30,col='#3a353b',sc=2.2)=>{const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font=`600 ${sz}px DM Sans, sans-serif`;x.fillStyle=col;x.textAlign='center';x.fillText(t,128,42);const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));sp.scale.set(sc,sc/4,1);return sp;};
+ const lat0=32.85,lon0=-96.95,kx=Math.cos(lat0*Math.PI/180);
+ let S=1,cx=0,cy=0; const P=(lon,lat)=>[((lon-lon0)*kx)*S-cx,((lat-lat0))*S-cy];
+ Promise.all([fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json').then(r=>r.json()),import('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm')]).then(([us,tj])=>{
+  const fs=tj.feature(us,us.objects.counties).features.filter(f=>CO[String(f.id).padStart(5,'0')]);
+  let a=[1e9,1e9,-1e9,-1e9]; const rings=f=>f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+  fs.forEach(f=>rings(f).forEach(p=>p[0].forEach(([lon,lat])=>{const x=(lon-lon0)*kx,y=lat-lat0;a=[Math.min(a[0],x),Math.min(a[1],y),Math.max(a[2],x),Math.max(a[3],y)];})));
+  S=Math.min(13/(a[2]-a[0]),9/(a[3]-a[1])); cx=(a[0]+a[2])/2*S; cy=(a[1]+a[3])/2*S;
+  const items=[];
+  fs.forEach(f=>{const name=CO[String(f.id).padStart(5,'0')], h=HEAT[name]||0;
+   const col=h>=2.4?0x8b4d7b:h>=1.8?0xb77aa6:h>=1?0xd8b8cb:h>0?0xe4d3dd:0xf3ede8;
+   const pts=[]; rings(f).forEach(p=>p[0].forEach(q=>pts.push(P(...q)))); const mx=pts.reduce((s,q)=>s+q[0],0)/pts.length, my=pts.reduce((s,q)=>s+q[1],0)/pts.length;
+   rings(f).forEach(p=>{const sh=new THREE.Shape(p[0].map(q=>{const [x,y]=P(...q);return new THREE.Vector2(mx+(x-mx)*.975,my+(y-my)*.975);}));
+    const d=.22+h*.09; const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelThickness:.05,bevelSize:.04,bevelSegments:3,curveSegments:12});
+    const m=new THREE.Mesh(g,mat(col,{roughness:h?.26:.5,clearcoat:h?1:.4})); m.rotation.x=-Math.PI/2; m.castShadow=m.receiveShadow=true; o.s.add(m); items.push({m,d,top:true});});
+   const cl=lab(name.toUpperCase(),22,h>=1.8?'#ffffff':'#8a7f88',1.7); cl.position.set(mx,.22+h*.09+.12,-my+ (name==='Collin'?.9:name==='Dallas'?.75:0)); cl.material.opacity=0; o.s.add(cl); items.push({m:cl,lab:true});});
+  city.forEach(([n,lat,lon,h])=>{const [x,y]=P(lon,lat), z=-y, col=h>3?0x8b4d7b:h>2.2?0xb77aa6:0xd8b8cb, b=.5;
+   const m=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,1,40),mat(col,{roughness:.2})); m.castShadow=true; m.position.set(x,b,z); o.s.add(m);
+   const cap=new THREE.Mesh(new THREE.SphereGeometry(.2,40,20,0,Math.PI*2,0,Math.PI/2),mat(col,{roughness:.2})); m.add(cap); cap.position.y=.5;
+   items.push({m,h:h*.55,pin:true,b}); const off={Frisco:[-.9,0],McKinney:[.9,0],Celina:[0,0],Dallas:[0,0],'Fort Worth':[0,0],Plano:[.7,.3]}[n]; if(off){const lb=lab(n); lb.position.set(x+off[0],b+h*.55+.4,z+off[1]); lb.material.opacity=0; o.s.add(lb); items.push({m:lb,lab:true});}});
+  const t0=performance.now(); o.upd.push(()=>{const p=ease(Math.min(1,(performance.now()-t0)/1800)), q=ease(Math.min(1,Math.max(0,(performance.now()-t0-500)/1600)));
+   items.forEach(it=>{if(it.lab){it.m.material.opacity=q;return;} if(it.top){it.m.scale.z=Math.max(.01,p);return;} const hh=Math.max(.01,it.h*q); it.m.scale.y=hh; it.m.children[0].scale.y=1/hh; it.m.position.y=it.b+hh/2;});});
+ }).catch(()=>{const base=new THREE.Mesh(new RoundedBoxGeometry(13,.35,8.5,6,.3),mat(0xf3ede8,{roughness:.5,clearcoat:.4})); base.position.y=.175; base.receiveShadow=true; o.s.add(base);});
 })();
 
 // 5 · hours
