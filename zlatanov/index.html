@@ -273,7 +273,7 @@ textarea.big:focus{border-color:var(--plum)}
 
 <!-- IN VERIFICA -->
 <section id="p-ver" class="hidden">
-  <div class="head"><div><h2>In verifica</h2><p>Lotto 2, aggiunti il 17 novembre. Sono in controllo sul Registro Opposizioni: non chiamarli ancora. Quando arriva l'esito, i buoni passano in Lista e gli altri in Archivio.</p></div></div>
+  <div class="head"><div><h2>In verifica</h2><p>Da far controllare sul Registro Opposizioni prima di chiamarli. Il controllo vale circa 2 settimane: chi è già stato sentito ma è scaduto il 3/12 è qui, insieme ai professionisti del lotto 2 mai mandati al controllo. Quando arriva l'esito, i buoni tornano in Lista.</p></div></div>
   <div class="sheet"><table>
     <thead><tr><th>#</th><th>Nome</th><th>Professione</th><th>Città</th><th>Cellulare</th><th>Stato</th></tr></thead>
     <tbody id="tbv"></tbody>
@@ -349,7 +349,7 @@ const ST = [
   {k:"bad",l:"Numero sbagliato",c:"s-bad"},{k:"dnc",l:"Non chiamabile",c:"s-dnc"}];
 const SL = Object.fromEntries(ST.map(s=>[s.k,s]));
 const KEY = "gl_state_v1", SKEY = "gl_script_v1", CKEY = "gl_code";
-let L = [], A = [], V = [], S = {}, cur = null;
+let L = [], LC = [], A = [], V = [], S = {}, cur = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
@@ -367,7 +367,7 @@ async function unlock(code){
   return JSON.parse(new TextDecoder().decode(pt));
 }
 async function enter(code){
-  try { const all = await unlock(code.trim().toUpperCase()); A = all.filter(x=>x.arch); V = all.filter(x=>!x.arch && x.lotto>=2 && !x.ok); L = all.filter(x=>!x.arch && !V.includes(x)); }
+  try { const all = await unlock(code.trim().toUpperCase()); A = all.filter(x=>x.arch); V = all.filter(x=>!x.arch && (x.rv || (x.lotto>=2 && !x.ok))); L = all.filter(x=>!x.arch && (x.hold || !V.includes(x))); LC = L.filter(x=>!x.hold); }
   catch { $("#gerr").textContent = "Codice non valido"; return false }
   try { localStorage.setItem(CKEY, code.trim().toUpperCase()) } catch {}
   S = load(KEY, {});
@@ -379,14 +379,14 @@ $("#gf").onsubmit = e => { e.preventDefault(); enter($("#code").value) };
 
 /* ---------- init ---------- */
 function init(){
-  document.querySelector('#tabs [data-p="list"]').textContent = `Lista (${L.length})`;
+  document.querySelector('#tabs [data-p="list"]').textContent = `Lista (${LC.length})`;
   document.querySelector('#tabs [data-p="ver"]').textContent = `In verifica (${V.length})`;
   document.querySelector('#tabs [data-p="arch"]').textContent = `Archivio (${A.length})`;
   ST.forEach(s => $("#fs").insertAdjacentHTML("beforeend", `<option value="${s.k}">${s.l}</option>`));
   [...new Set(L.map(x=>x.job))].sort().forEach(j => $("#fj").insertAdjacentHTML("beforeend", `<option>${esc(j)}</option>`));
   ["#q","#fs","#fj"].forEach(s => $(s).addEventListener("input", renderList));
   $("#tabs").onclick = e => { const b=e.target.closest("button"); if(!b) return; show(b.dataset.p) };
-  $("#nextBtn").onclick = () => { const n = L.find(x => ["new","cb"].includes(st(x.id).st) && !(st(x.id).next && st(x.id).next > today())) || L.find(x=>st(x.id).st==="nr"); if (n) openLead(n.id); else toast("Hai chiamato tutti 🎉") };
+  $("#nextBtn").onclick = () => { const n = LC.find(x => ["new","cb"].includes(st(x.id).st) && !(st(x.id).next && st(x.id).next > today())) || L.find(x=>st(x.id).st==="nr"); if (n) openLead(n.id); else toast("Hai chiamato tutti 🎉") };
   $("#veil").onclick = closeLead;
   document.addEventListener("keydown", e => { if (e.key==="Escape") { closeLead(); $("#tele").classList.add("hidden") } });
   // script
@@ -450,7 +450,7 @@ function renderList(){
   const m = M(); $("#kpis").innerHTML = kpiHTML(m); tilt();
   const q = $("#q").value.toLowerCase().trim(), fs = $("#fs").value, fj = $("#fj").value;
   const maxP = Math.max(...L.map(x=>x.p));
-  const rows = L.filter(x => {
+  const rows = LC.filter(x => {
     const s = st(x.id);
     if (fs && s.st!==fs) return false; if (fj && x.job!==fj) return false;
     if (q && !`${x.n} ${x.c} ${x.city} ${x.job} ${x.tel}`.toLowerCase().includes(q)) return false;
