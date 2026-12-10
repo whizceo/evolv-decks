@@ -273,7 +273,7 @@ textarea.big:focus{border-color:var(--plum)}
 
 <!-- IN VERIFICA -->
 <section id="p-ver" class="hidden">
-  <div class="head"><div><h2>In verifica</h2><p>Da far controllare sul Registro Opposizioni prima di chiamarli. Il controllo vale circa 2 settimane: chi è già stato sentito ma è scaduto il 3/12 è qui, insieme ai professionisti del lotto 2 mai mandati al controllo. Quando arriva l'esito, i buoni tornano in Lista.</p></div></div>
+  <div class="head"><div><h2>In verifica</h2><p>Da far controllare sul Registro Opposizioni prima di chiamarli. Il controllo vale circa 2 settimane: qui ci sono gli scaduti (3/12 e 8/12), i professionisti del lotto 2 mai mandati al controllo e il lotto 4 ancora in attesa dal Registro. Quando arriva l'esito, i buoni tornano in Lista.</p></div></div>
   <div class="sheet"><table>
     <thead><tr><th>#</th><th>Nome</th><th>Professione</th><th>Città</th><th>Cellulare</th><th>Stato</th></tr></thead>
     <tbody id="tbv"></tbody>
@@ -456,7 +456,7 @@ function renderList(){
     if (q && !`${x.n} ${x.c} ${x.city} ${x.job} ${x.tel}`.toLowerCase().includes(q)) return false;
     return true;
   });
-  $("#tb").innerHTML = rows.map((x,i) => { const s=st(x.id); const DV = {2:"Lotto 2 · verificati il 18 novembre", 3:"Lotto 3 · verificati il 25 novembre"}; const dv = DV[x.lotto] && (i===0 || rows[i-1].lotto!==x.lotto) ? `<tr class="lotdiv"><td colspan="10"><span>${DV[x.lotto]}</span></td></tr>` : ""; return dv + `
+  $("#tb").innerHTML = rows.map((x,i) => { const s=st(x.id); const DV = {2:"Lotto 2 · verificati il 18 novembre", 3:"Lotto 3 · verificati il 25 novembre", 4:"Lotto 4 · verificati il 10 dicembre · validi fino al 24/12"}; const dv = DV[x.lotto] && (i===0 || rows[i-1].lotto!==x.lotto) ? `<tr class="lotdiv"><td colspan="10"><span>${DV[x.lotto]}</span></td></tr>` : ""; return dv + `
     <tr class="row ${cur===x.id?"sel":""}" data-id="${x.id}">
       <td class="n">${x.id}</td>
       <td><div class="nm">${esc(x.n)} ${esc(x.c)}</div>${x.mail?`<div class="sub">${esc(x.mail)}</div>`:""}</td>
